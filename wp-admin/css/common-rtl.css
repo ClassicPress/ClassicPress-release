@@ -1722,15 +1722,24 @@ p.auto-update-status {
 	margin-right: 0;
 }
 
+#screen-meta-container {
+	position: fixed;
+	top: 32px;
+	left: 20px;
+	z-index: 1001;
+	width: calc(100% - 200px);
+}
+
 #screen-meta-links {
-	float: left;
-	margin: 0 0 0 20px;
+	position: fixed;
+	left: 38px;
+	z-index: 1001;
 }
 
 /* screen options and help tabs revert */
 #screen-meta {
 	display: none;
-	margin: 0 0 -1px 20px;
+	margin: 0 0 -1px 0;
 	position: relative;
 	background-color: #fff;
 	border: 1px solid #c3c4c7;
@@ -3852,6 +3861,12 @@ img {
 
 }
 
+@media screen and (max-width: 960px) {
+	#screen-meta-container {
+		width: calc(100% - 75px);
+	}
+}
+
 @media screen and (max-width: 782px) {
 	html.wp-toolbar {
 		padding-top: 46px;
@@ -3878,6 +3893,12 @@ img {
 
 	#wpbody-content {
 		padding-bottom: 100px;
+	}
+
+	#screen-meta-container {
+		top: 46px;
+		left: 10px;
+		width: calc(100% - 20px);
 	}
 
 	.wrap {
@@ -4141,11 +4162,6 @@ img {
 		float: none;
 	}
 
-	#screen-meta,
-	#screen-meta-links {
-		margin-left: 10px;
-	}
-
 	#screen-meta-links {
 		margin-bottom: 20px; /* Add margins beneath links for better spacing between boxes and elements */
 	}
@@ -4170,6 +4186,23 @@ img {
 
 	html.wp-toolbar {
 		padding-top: 0;
+	}
+
+	#screen-meta-container {
+		position: static;
+		width: calc(100% - 10px);
+	}
+
+	.privacy-settings #screen-meta-container,
+	.site-health #screen-meta-container {
+		width: calc(100% - 20px);
+		margin-right: 10px;
+	}
+
+	#screen-meta-links {
+		position: static;
+		float: left;
+		margin-left: 28px;
 	}
 
 	.screen-reader-shortcut:focus {

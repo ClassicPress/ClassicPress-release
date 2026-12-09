@@ -1,5 +1,7 @@
 /* eslint consistent-this: [ "error", "control" ] */
-/* global ajaxurl, AUDIO_WIDGET, console, FilePondPluginFileValidateSize, FilePondPluginFileValidateType, FilePondPluginFileRename, FilePondPluginImagePreview */
+/* global ajaxurl, AUDIO_WIDGET, console, FilePondPluginFileValidateSize,
+FilePondPluginFileValidateType, FilePondPluginFileRename,
+FilePondPluginImagePreview, _cpFilepondLabels */
 
 /*
  * @since CP-2.5.0
@@ -45,7 +47,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		form.innerHTML = '<input type="hidden" id="menu-order" name="attachments[' + id + '][menu_order]" value="0">' +
 			'<p class="media-types media-types-required-info"><span class="required-field-message">Required fields are marked <span class="required">*</span></span></p>' +
 			'<div class="setting" data-setting="media_category">' +
-				'<label for="attachments-' + id + '-media_category" style="width:30%;">' +
+				'<label for="attachments-' + id + '-media_category">' +
 					'<span class="alignleft">Media Categories</span>' +
 				'</label>' +
 				'<input type="text" class="text" id="attachments-' + id + '-media_category" name="attachments[' + id + '][media_category]" value="">' +
@@ -512,7 +514,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 				dialog.querySelector( '#menu-item-embed' ).removeAttribute( 'hidden' );
 				dialog.querySelector( '#menu-item-add' ).textContent = AUDIO_WIDGET.add_audio;
 				dialog.querySelector( '.widget-modal-attachment-info .thumbnail-image' ).remove();
-				checkWindowWidth();
 
 				// Set widget ID and values of variables
 				dialog.querySelector( '#widget-modal-media-content' ).dataset.widgetId = widget.id;
@@ -606,7 +607,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 				'query[post_mime_type]': 'audio',
 				'query[s]': search.value ? search.value : '',
 				'query[paged]': paged ? paged : 1,
-				'query[media_category_name]': mediaCatSelect.value ? mediaCatSelect.value : ''
+				'query[media_category_name]': mediaCatSelect?.value ? mediaCatSelect.value : ''
 			} );
 
 		// Make AJAX request
@@ -994,8 +995,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		dialog.querySelector( '#audio-modal-content' ).dataset.widgetId = widget.id;
 		dialog.querySelector( '.widget-modal-main' ).append( clone.querySelector( 'footer' ) );
 
-		checkWindowWidth();
-
 		// Widget-specific details
 		dialog.querySelector( '#audio-details-loop' ).checked = widget.querySelector( '[data-property="loop"]' ).value === '1' ? true : false;
 
@@ -1028,27 +1027,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		} );
 	}
 
-
-	/* Enable choosing of panel on narrow screen */
-	function checkWindowWidth() {
-		var itemAdd, embed, details;
-		if ( dialog.querySelector( '#widget-modal-media-content' ) && window.innerWidth < 901 ) {
-			details = dialog.querySelector( 'details' );
-			details.removeAttribute( 'hidden' );
-			details.addEventListener( 'toggle', function( e ) {
-				if ( e.target.open ) {
-					itemAdd = dialog.querySelector( '#menu-item-add' );
-					itemAdd.removeAttribute( 'hidden' );
-					itemAdd.setAttribute( 'aria-selected', true );
-					embed = dialog.querySelector( '#menu-item-embed' );
-					embed.removeAttribute( 'hidden' );
-					details.append( itemAdd );
-					details.append( embed );
-				}
-			} );
-		}
-	}
-
 	/**
 	 * Close modal by clicking button.
 	 *
@@ -1057,31 +1035,33 @@ document.addEventListener( 'DOMContentLoaded', function() {
 	 */
 	function closeModal() {
 		var menuItemAdd = dialog.querySelector( '#menu-item-add' );
+		if ( menuItemAdd ) {
 
-		dialog.close();
+			dialog.close();
 
-		if ( dialog.querySelector( '.widget-modal-header-buttons' ) ) {
-			dialog.querySelector( '.widget-modal-header-buttons' ).remove();
-		}
-		if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
-			dialog.querySelector( '#widget-modal-media-content' ).remove();
-		}
-		if ( dialog.querySelector( '#audio-modal-content' ) ) {
-			dialog.querySelector( '#audio-modal-content' ).remove();
-		}
-		if ( dialog.querySelector( '.widget-modal-footer' ) ) {
-			dialog.querySelector( '.widget-modal-footer' ).remove();
-		}
-		if ( dialog.querySelector( '#menu-item-audio-details' ) ) {
-			dialog.querySelector( '#menu-item-audio-details' ).remove();
-		}
+			if ( dialog.querySelector( '.widget-modal-header-buttons' ) ) {
+				dialog.querySelector( '.widget-modal-header-buttons' ).remove();
+			}
+			if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
+				dialog.querySelector( '#widget-modal-media-content' ).remove();
+			}
+			if ( dialog.querySelector( '#video-modal-content' ) ) {
+				dialog.querySelector( '#video-modal-content' ).remove();
+			}
+			if ( dialog.querySelector( '.widget-modal-footer' ) ) {
+				dialog.querySelector( '.widget-modal-footer' ).remove();
+			}
+			if ( dialog.querySelector( '#menu-item-audio-details' ) ) {
+				dialog.querySelector( '#menu-item-audio-details' ).remove();
+			}
 
-		dialog.removeAttribute( 'style' );
-		menuItemAdd.textContent = AUDIO_WIDGET.add_media;
-		menuItemAdd.classList.remove( 'cancel' );
-		menuItemAdd.setAttribute( 'aria-selected', true );
-		dialog.querySelector( '.widget-modal-headings' ).removeAttribute( 'style' );
-		dialog.querySelector( '.widget-modal-left-sidebar' ).classList.remove( 'hidden' );
+			dialog.removeAttribute( 'style' );
+			menuItemAdd.textContent = AUDIO_WIDGET.add_media;
+			menuItemAdd.classList.remove( 'cancel' );
+			menuItemAdd.setAttribute( 'aria-selected', true );
+			dialog.querySelector( '.widget-modal-headings' ).removeAttribute( 'style' );
+			dialog.querySelector( '.widget-modal-left-sidebar' ).classList.remove( 'hidden' );
+		}
 	}
 
 	/**
@@ -1133,7 +1113,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		} else if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
 			widgetId = dialog.querySelector( '#widget-modal-media-content' ).dataset.widgetId;
 			widgetEl = document.getElementById( widgetId );
-			base     = widgetEl.querySelector( '.id_base' );
+			base     = widgetEl?.querySelector( '.id_base' );
 
 			// Only run on a media image widget
 			if ( base && base.value === 'media_audio' ) {
@@ -1438,8 +1418,13 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			labelTapToUndo: AUDIO_WIDGET.tap_close,
 			fileRenameFunction: ( file ) =>
 				new Promise( function( resolve ) {
-					resolve( window.prompt( AUDIO_WIDGET.new_filename, file.name ) );
-				} ),
+					if ( parseInt( _cpFilepondLabels.renameFiles ) === 1 ) {
+						resolve( window.prompt( AUDIO_WIDGET.new_filename, file.name ) );
+					} else {
+						resolve( file.name );
+					}
+				}
+			),
 			acceptedFileTypes: document.querySelector( '.uploader-inline' ).dataset.allowedMimes.split( ',' ),
 			labelFileTypeNotAllowed: AUDIO_WIDGET.invalid_type,
 			fileValidateTypeLabelExpectedTypes: AUDIO_WIDGET.check_types

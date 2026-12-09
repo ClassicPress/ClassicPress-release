@@ -520,6 +520,7 @@ class WP_Widget_Media_Image extends WP_Widget_Media {
 				'delete_failed'              => __( 'Failed to delete attachment.' ),
 				'confirm_delete'             => __( "You are about to permanently delete this item from your site.\nThis action cannot be undone.\n'Cancel' to stop, 'OK' to delete." ),
 				'confirm_multiple'           => __( "You are about to permanently delete these items from your site.\nThis action cannot be undone.\n'Cancel' to stop, 'OK' to delete." ),
+				'media_nonce'                => wp_create_nonce( 'media-form' ),
 			)
 		);
 	}
@@ -540,7 +541,7 @@ function cp_render_media_image_template() {
 		<div id="image-modal-content">
 			<div class="modal-image-details">
 				<div class="media-embed">
-								
+
 					<div class="column-settings">
 						<div class="setting alt-text has-description">
 							<label for="image-details-alt-text" class="name"><?php esc_html_e( 'Alternative Text' ); ?></label>
@@ -580,7 +581,7 @@ function cp_render_media_image_template() {
 								<select id="image-details-link-to" name="link-type" data-setting="link">
 									<option value="none" selected><?php esc_html_e( 'None' ); ?></option>
 									<option value="file"><?php esc_html_e( 'Image URL' ); ?></option>
-														
+
 									<?php
 									// Enable Attachment page option only if available.
 									if ( '1' === get_option( 'wp_attachment_pages_enabled' ) ) {

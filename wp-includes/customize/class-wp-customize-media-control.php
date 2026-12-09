@@ -120,91 +120,225 @@ class WP_Customize_Media_Control extends WP_Customize_Control {
 	}
 
 	/**
-	 * Don't render any content for this control from PHP.
+	 * Render content for this control from PHP.
 	 *
-	 * @since 3.4.0
+	 * @since CP-2.8.0
 	 * @since 4.2.0 Moved from WP_Customize_Upload_Control.
-	 *
-	 * @see WP_Customize_Media_Control::content_template()
 	 */
-	public function render_content() {}
+	public function render_content() {
+		$value          = $this->value();
+		$stores_url     = $this instanceof WP_Customize_Upload_Control;
+		$description_id = uniqid( 'customize-media-control-description' );
+		$described_by   = ( ! empty( $this->description ) ) ? ' aria-describedby="' . esc_attr( $description_id ) . '"' : '';
+		$default_value  = $this->setting->default;
 
-	/**
-	 * Render a JS template for the content of the media control.
-	 *
-	 * @since 4.1.0
-	 * @since 4.2.0 Moved from WP_Customize_Upload_Control.
-	 */
-	public function content_template() {
+		// Upload and image controls store URLs; ordinary media controls store IDs.
+		if ( $stores_url ) {
+			$attachment_id = $value ? attachment_url_to_postid( $value ) : 0;
+			$src           = $value;
+		} else {
+			$attachment_id = absint( $value );
+			$src           = $attachment_id ? wp_get_attachment_url( $attachment_id ) : '';
+		}
+
+		$title       = '';
+		$mime_type   = '';
+		$media_type  = '';
+		$icon        = '';
+		$orientation = 'landscape';
+		$alt_text    = '';
+		$album       = '';
+		$artist      = '';
+		$image_src   = '';
+
+		if ( $attachment_id ) {
+			$title      = get_the_title( $attachment_id );
+			$mime_type  = get_post_mime_type( $attachment_id );
+			$media_type = strtok( (string) $mime_type, '/' );
+			$icon       = wp_mime_type_icon( $mime_type );
+			$meta       = wp_get_attachment_metadata( $attachment_id );
+			$alt_text   = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+			$album      = get_post_meta( $attachment_id, 'album', true );
+			$artist     = get_post_meta( $attachment_id, 'artist', true );
+
+			if ( ! empty( $meta['height'] ) && ! empty( $meta['width'] ) ) {
+				$orientation = $meta['height'] > $meta['width'] ? 'portrait' : 'landscape';
+			}
+
+			if ( 'image' === $media_type ) {
+				$image_src = wp_get_attachment_image_url( $attachment_id, 'medium' );
+			}
+		} elseif ( $src ) {
+			// A URL-valued control can display a file without an attachment record.
+			$file_type  = wp_check_filetype( $src );
+			$mime_type  = $file_type['type'] ? $file_type['type'] : $this->mime_type;
+			$media_type = strtok( (string) $mime_type, '/' );
+			$title      = wp_basename( $src );
+			$icon       = wp_mime_type_icon( $mime_type );
+		}
+
+		// Fall back to the stored URL when no resized image is available.
+		if ( 'image' === $media_type && ! $image_src ) {
+			$image_src = $src;
+		}
+
+		if ( $this->label ) {
+			?>
+			<span class="customize-control-title">
+				<?php echo esc_html( $this->label ); ?>
+			</span>
+			<?php
+		}
 		?>
-		<#
-		var descriptionId = _.uniqueId( 'customize-media-control-description-' );
-		var describedByAttr = data.description ? ' aria-describedby="' + descriptionId + '" ' : '';
-		#>
-		<# if ( data.label ) { #>
-			<span class="customize-control-title">{{ data.label }}</span>
-		<# } #>
-		<div class="customize-control-notifications-container"></div>
-		<# if ( data.description ) { #>
-			<span id="{{ descriptionId }}" class="description customize-control-description">{{{ data.description }}}</span>
-		<# } #>
 
-		<# if ( data.attachment && data.attachment.id ) { #>
-			<div class="attachment-media-view attachment-media-view-{{ data.attachment.type }} {{ data.attachment.orientation }}">
-				<div class="thumbnail thumbnail-{{ data.attachment.type }}">
-					<# if ( 'image' === data.attachment.type && data.attachment.sizes && data.attachment.sizes.medium ) { #>
-						<img class="attachment-thumb" src="{{ data.attachment.sizes.medium.url }}" draggable="false" alt="">
-					<# } else if ( 'image' === data.attachment.type && data.attachment.sizes && data.attachment.sizes.full ) { #>
-						<img class="attachment-thumb" src="{{ data.attachment.sizes.full.url }}" draggable="false" alt="">
-					<# } else if ( 'audio' === data.attachment.type ) { #>
-						<# if ( data.attachment.image && data.attachment.image.src && data.attachment.image.src !== data.attachment.icon ) { #>
-							<img src="{{ data.attachment.image.src }}" class="thumbnail" draggable="false" alt="">
-						<# } else { #>
-							<img src="{{ data.attachment.icon }}" class="attachment-thumb type-icon" draggable="false" alt="">
-						<# } #>
-						<p class="attachment-meta attachment-meta-title">&#8220;{{ data.attachment.title }}&#8221;</p>
-						<# if ( data.attachment.album || data.attachment.meta.album ) { #>
-						<p class="attachment-meta"><em>{{ data.attachment.album || data.attachment.meta.album }}</em></p>
-						<# } #>
-						<# if ( data.attachment.artist || data.attachment.meta.artist ) { #>
-						<p class="attachment-meta">{{ data.attachment.artist || data.attachment.meta.artist }}</p>
-						<# } #>
+		<div class="customize-control-notifications-container">
+			<ul></ul>
+		</div>
+
+		<?php
+		if ( $this->description ) {
+			?>
+			<span id="<?php echo esc_attr( $description_id ); ?>" class="description customize-control-description">
+				<?php echo wp_kses_post( $this->description ); ?>
+			</span>
+			<?php
+		}
+
+		if ( $src ) {
+			?>
+			<div class="attachment-media-view attachment-media-view-<?php echo esc_attr( $media_type ); ?> <?php echo esc_attr( $orientation ); ?>">
+				<div class="thumbnail thumbnail-<?php echo esc_attr( $media_type ); ?>">
+					<?php
+					if ( 'image' === $media_type ) {
+						?>
+						<img class="attachment-thumb"
+							src="<?php echo esc_url( $image_src ); ?>"
+							draggable="false"
+							alt="<?php echo esc_attr( $alt_text ); ?>"
+						>
+						<?php
+					} elseif ( 'audio' === $media_type ) {
+						if ( $src && $src !== $icon ) {
+							?>
+							<img src="<?php echo esc_url( $src ); ?>"
+								class="thumbnail"
+								draggable="false"
+								alt="<?php echo esc_attr( $alt_text ); ?>"
+							>
+							<?php
+						} else {
+							?>
+							<img src="<?php echo esc_url( $icon ); ?>"
+								class="attachment-thumb type-icon"
+								draggable="false"
+								alt="<?php echo esc_attr( $alt_text ); ?>"
+							>
+							<?php
+						}
+						?>
+						<p class="attachment-meta attachment-meta-title">
+							&#8220;<?php echo esc_html( $title ); ?>&#8221;
+						</p>
+						<?php
+						if ( $album ) {
+							?>
+							<p class="attachment-meta">
+								<em><?php echo esc_html( $album ); ?></em>
+							</p>
+							<?php
+						}
+
+						if ( $artist ) {
+							?>
+							<p class="attachment-meta">
+								<?php echo esc_html( $artist ); ?>
+							</p>
+							<?php
+						}
+						?>
 						<audio style="visibility: hidden" controls class="wp-audio-shortcode" width="100%" preload="none">
-							<source type="{{ data.attachment.mime }}" src="{{ data.attachment.url }}">
+							<source type="<?php echo esc_attr( $mime_type ); ?>" src="<?php echo esc_url( $src ); ?>">
 						</audio>
-					<# } else if ( 'video' === data.attachment.type ) { #>
+						<?php
+					} elseif ( 'video' === $media_type ) {
+						?>
 						<div class="wp-media-wrapper wp-video">
-							<video controls class="wp-video-shortcode" preload="metadata"
-								<# if ( data.attachment.image && data.attachment.image.src !== data.attachment.icon ) { #>poster="{{ data.attachment.image.src }}"<# } #>>
-								<source type="{{ data.attachment.mime }}" src="{{ data.attachment.url }}">
+							<video controls class="wp-video-shortcode" preload="metadata">
+								<source type="<?php echo esc_attr( $mime_type ); ?>" src="<?php echo esc_url( $src ); ?>">
 							</video>
 						</div>
-					<# } else { #>
-						<img class="attachment-thumb type-icon icon" src="{{ data.attachment.icon }}" draggable="false" alt="">
-						<p class="attachment-title">{{ data.attachment.title }}</p>
-					<# } #>
+						<?php
+					} else {
+						?>
+						<img class="attachment-thumb type-icon icon"
+							src="<?php echo esc_url( $icon ); ?>"
+							draggable="false"
+							alt="<?php echo esc_attr( $alt_text ); ?>"
+						>
+						<p class="attachment-title">
+							<?php echo esc_html( $title ); ?>
+						</p>
+						<?php
+					}
+					?>
 				</div>
-				<div class="actions">
-					<# if ( data.canUpload ) { #>
-					<button type="button" class="button remove-button">{{ data.button_labels.remove }}</button>
-					<button type="button" class="button upload-button control-focus" {{{ describedByAttr }}}>{{ data.button_labels.change }}</button>
-					<# } #>
+
+				<div class="actions"
+					data-required-type="<?php echo esc_attr( $this->mime_type ); ?>"
+					data-empty="<?php echo esc_attr( $this->button_labels['select'] ); ?>"
+					data-full="<?php echo esc_attr( $this->button_labels['change'] ); ?>"
+				>
+					<?php
+					if ( current_user_can( 'upload_files' ) ) {
+						?>
+						<button type="button" class="button remove-button">
+							<?php echo esc_html( $this->button_labels['remove'] ); ?>
+						</button>
+						<button type="button" class="button upload-button control-focus select-button"<?php echo $described_by; ?>>
+							<?php echo esc_html( $this->button_labels['change'] ); ?>
+						</button>
+						<?php
+					}
+					?>
 				</div>
 			</div>
-		<# } else { #>
+			<?php
+		} else {
+			?>
 			<div class="attachment-media-view">
-				<# if ( data.canUpload ) { #>
-					<button type="button" class="upload-button button-add-media" {{{ describedByAttr }}}>{{ data.button_labels.select }}</button>
-				<# } #>
-				<div class="actions">
-					<# if ( data.defaultAttachment ) { #>
-						<button type="button" class="button default-button">{{ data.button_labels['default'] }}</button>
-					<# } #>
+				<div class="actions"
+					data-required-type="<?php echo esc_attr( $this->mime_type ); ?>"
+					data-empty="<?php echo esc_attr( $this->button_labels['select'] ); ?>"
+					data-full="<?php echo esc_attr( $this->button_labels['change'] ); ?>"
+				>
+					<?php
+					if ( current_user_can( 'upload_files' ) ) {
+						?>
+						<button type="button" class="upload-button button-add-media select-button"<?php echo $described_by; ?>>
+							<?php echo esc_html( $this->button_labels['select'] ); ?>
+						</button>
+						<?php
+						if ( $default_value ) {
+							?>
+							<button type="button" class="button default-button">
+								<?php echo esc_html( $this->button_labels['change'] ); ?>
+							</button>
+							<?php
+						}
+					}
+					?>
 				</div>
 			</div>
-		<# } #>
-		<?php
+			<?php
+		}
 	}
+
+	/**
+	 * Redundant JS template.
+	 *
+	 * @since CP-2.8.0
+	 */
+	public function content_template() {}
 
 	/**
 	 * Get default button labels.

@@ -134,8 +134,8 @@ class Custom_Image_Header {
 
 		get_current_screen()->set_help_sidebar(
 			'<p><strong>' . __( 'For more information:' ) . '</strong></p>' .
-			'<p>' . __( '<a href="https://codex.wordpress.org/Appearance_Header_Screen">Documentation on Custom Header</a>' ) . '</p>' .
-			'<p>' . __( '<a href="https://wordpress.org/support/forums/">Support forums</a>' ) . '</p>'
+			'<p>' . __( '<a href="https://docs.classicpress.net/user-guides/using-classicpress/appearance-header-screen/">Documentation on Custom Header</a>' ) . '</p>' .
+			'<p>' . __( '<a href="https://forums.classicpress.net/c/support/">Support forums</a>' ) . '</p>'
 		);
 	}
 
@@ -508,7 +508,7 @@ class Custom_Image_Header {
 			$message = sprintf(
 				/* translators: %s: URL to header image configuration in Customizer. */
 				__( 'You can now manage and live-preview Custom Header in the <a href="%s">Customizer</a>.' ),
-				admin_url( 'customize.php?autofocus[control]=header_image' )
+				esc_url( admin_url( 'customize.php#sub-accordion-section-header_image' ) )
 			);
 			wp_admin_notice(
 				$message,
@@ -833,7 +833,7 @@ endif;
 			$file          = get_attached_file( $attachment_id, true );
 			$url           = wp_get_attachment_image_src( $attachment_id, 'full' );
 			$url           = $url[0];
-		} elseif ( isset( $_POST ) ) {
+		} else {
 			$data          = $this->step_2_manage_upload();
 			$attachment_id = $data['attachment_id'];
 			$file          = $data['file'];
@@ -1168,6 +1168,21 @@ endif;
 			}
 
 			$choice['url'] = sanitize_url( $choice['url'] );
+
+			if ( empty( $choice['width'] ) || empty( $choice['height'] ) ) {
+				$file = get_attached_file( $choice['attachment_id'] );
+				$image_size = $file ? wp_getimagesize( $file ) : false;
+
+				if ( $image_size ) {
+					if ( empty( $choice['width'] ) ) {
+						$choice['width'] = $image_size[0];
+					}
+
+					if ( empty( $choice['height'] ) ) {
+						$choice['height'] = $image_size[1];
+					}
+				}
+			}
 
 			$header_image_data = (object) array(
 				'attachment_id' => $choice['attachment_id'],

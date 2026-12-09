@@ -51,6 +51,9 @@ if ( $pagenum > $total_pages && $total_pages > 0 ) {
 $title       = __( 'Add Plugins' );
 $parent_file = 'plugins.php';
 
+wp_enqueue_script( 'cp-filepond-file-validate-type' );
+wp_enqueue_script( 'cp-filepond' );
+wp_enqueue_style( 'cp-filepond' );
 wp_enqueue_script( 'plugin-install' );
 
 $body_id = $tab;
@@ -115,8 +118,8 @@ get_current_screen()->add_help_tab(
 
 get_current_screen()->set_help_sidebar(
 	'<p><strong>' . __( 'For more information:' ) . '</strong></p>' .
-	'<p>' . __( '<a href="https://wordpress.org/documentation/article/plugins-add-new-screen/">Documentation on Installing Plugins</a>' ) . '</p>' .
-	'<p>' . __( '<a href="https://wordpress.org/support/forums/">Support forums</a>' ) . '</p>'
+	'<p>' . __( '<a href="https://docs.classicpress.net/user-guides/using-classicpress/managing-plugins/">Documentation on Managing Plugins</a>' ) . '</p>' .
+	'<p>' . __( '<a href="https://forums.classicpress.net/c/support/">Support forums</a>' ) . '</p>'
 );
 
 get_current_screen()->set_screen_reader_content(
@@ -217,6 +220,30 @@ do_action( "install_plugins_{$tab}", $paged );
 <?php
 wp_print_request_filesystem_credentials_modal();
 wp_print_admin_notice_templates();
+?>
+<script>
+document.addEventListener( 'DOMContentLoaded', function () {
+	var filepond = document.querySelector( 'input[type="file"][name="pluginzip"]' );
+	var button   = document.getElementById( 'install-plugin-submit' );
+	var options = {
+		name:                   'pluginzip',
+		storeAsFile:             true,
+		allowMultiple:           false,
+		allowFileTypeValidation: true,
+		acceptedFileTypes:       [ 'application/zip', 'application/x-zip-compressed', 'application/x-zip' ],
+		dropOnPage:              true,
+		dropOnElement:           false,
+		labelIdle:               _cpFilepondLabels.labelZipIdle,
+		credits:                 false,
+		onaddfile:               function( error, fileItem ) { if ( button && ! error ) { button.disabled = false; } },
+		onremovefile:            function() { if ( button ) { button.disabled = true; } }
+	};
+	FilePond.registerPlugin( FilePondPluginFileValidateType );
+	FilePond.create( filepond, options );
+} );
+</script>
+<?php
+
 
 /**
  * ClassicPress Administration Template Footer.

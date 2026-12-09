@@ -298,6 +298,20 @@ function get_locale_stylesheet_uri() {
 }
 
 /**
+ * Retrieves the true active theme stylesheet name directly from the database,
+ * bypassing any filters that may have been applied by WP_Customize_Manager
+ * during theme preview.
+ *
+ * @since CP-2.8.0
+ *
+ * @return string The stylesheet name of the genuinely active theme.
+ */
+function cp_get_current_active_stylesheet() {
+	global $wpdb;
+	return $wpdb->get_var( "SELECT option_value FROM $wpdb->options WHERE option_name = 'stylesheet' LIMIT 1" );
+}
+
+/**
  * Retrieves name of the active theme.
  *
  * @since 1.5.0
@@ -1170,6 +1184,22 @@ function get_header_image() {
 
 	if ( is_random_header_image() ) {
 		$url = get_random_header_image();
+		if ( is_customize_preview() ) {
+			global $wp_customize;
+			$uuid = $wp_customize->changeset_uuid();
+			if ( '' !== $uuid ) {
+				$cache_key = '_customize_random_header_url_' . $uuid;
+				$stored    = get_option( $cache_key, '' );
+
+				if ( is_string( $stored ) && '' !== trim( $stored ) ) {
+					$url = $stored;
+				} else {
+					if ( is_string( $url ) && '' !== trim( $url ) ) {
+						update_option( $cache_key, $url, false );
+					}
+				}
+			}
+		}
 	}
 
 	/**
@@ -1741,6 +1771,7 @@ function is_header_video_active() {
  * The container div will always be returned in the Customizer preview.
  *
  * @since 4.7.0
+ * $attr added @since CP-2.8.0
  *
  * @return string The markup for a custom header on success.
  */
@@ -1749,8 +1780,19 @@ function get_custom_header_markup() {
 		return '';
 	}
 
+	$attr = '';
+	if ( is_customize_preview() ) {
+		$attr = ' data-customize-partial-id="header_image"'
+			. ' data-customize-partial-type="default"'
+			. sprintf(
+				' data-customize-partial-placement-context="%s"',
+				esc_attr( wp_json_encode( array( 'partialId' => 'custom_header' ) ) )
+			);
+	}
+
 	return sprintf(
-		'<div id="wp-custom-header" class="wp-custom-header">%s</div>',
+		'<div id="wp-custom-header" class="wp-custom-header"%s>%s</div>',
+		$attr,
 		get_header_image_tag()
 	);
 }
@@ -3619,7 +3661,7 @@ function _wp_customize_changeset_filter_insert_post_data( $post_data, $supplied_
 function _wp_customize_loader_settings() {
 	$admin_origin = parse_url( admin_url() );
 	$home_origin  = parse_url( home_url() );
-	$cross_domain = ( strtolower( $admin_origin['host'] ) != strtolower( $home_origin['host'] ) );
+	$cross_domain = ( strtolower( $admin_origin['host'] ) !== strtolower( $home_origin['host'] ) );
 
 	$browser = array(
 		'mobile' => wp_is_mobile(),
@@ -3685,7 +3727,7 @@ function wp_customize_url( $stylesheet = '' ) {
 function wp_customize_support_script() {
 	$admin_origin = parse_url( admin_url() );
 	$home_origin  = parse_url( home_url() );
-	$cross_domain = ( strtolower( $admin_origin['host'] ) != strtolower( $home_origin['host'] ) );
+	$cross_domain = ( strtolower( $admin_origin['host'] ) !== strtolower( $home_origin['host'] ) );
 	?>
 	<script>
 		(function() {
