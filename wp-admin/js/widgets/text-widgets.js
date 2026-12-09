@@ -2,18 +2,35 @@
  * @output wp-admin/js/widgets/text-widgets.js
  */
 
-/* global wp, tinymce, ajaxurl, TEXT_WIDGET, Sortable, console, prompt, FilePondPluginFileValidateSize, FilePondPluginFileValidateType, FilePondPluginFileRename, FilePondPluginImagePreview */
+/* global wp, tinymce, ajaxurl, TEXT_WIDGET, Sortable, console, prompt,
+FilePondPluginFileValidateSize, FilePondPluginFileValidateType,
+FilePondPluginFileRename, FilePondPluginImagePreview, _cpFilepondLabels */
 /* eslint consistent-this: [ "error", "control" ] */
 
 /**
  * @since CP 2.5.0
  */
 document.addEventListener( 'DOMContentLoaded', function() {
-	var addButton, pond, content,
+	var observer, addButton, pond, content,
 		{ FilePond } = window, // import FilePond
 		selectedIds = [],
 		parser = new DOMParser(),
 		dialog = document.getElementById( 'widget-modal' );
+
+	// If in Customizer, remove old-style dialog
+	// Preventing it from opening would be a breaking change, so just remove it asap for now
+	if ( document.body.className.includes( 'wp-customizer' ) ) {
+		observer = new MutationObserver( function() {
+			var oldModal = document.querySelector( '.media-modal.wp-core-ui' );
+			if ( oldModal ) {
+				oldModal.parentNode.remove();
+			}
+		} );
+		observer.observe( document.documentElement, {
+			childList: true,
+			subtree: true
+		} );
+	}
 
 	// Initialize the editor in the widget
 	function initTextWidget( widget ) {
@@ -45,10 +62,10 @@ document.addEventListener( 'DOMContentLoaded', function() {
 						tinymce: {
 							wpautop: true,
 							setup: function( editor ) {
-								editor.on( 'change', function() {
+								editor.on( 'change', function() { console.log('change');
 									editor.save(); // Sync content to textarea on change
 									widget.classList.add( 'widget-dirty' );
-									textarea.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+									widget.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 									widget.querySelector( '.widget-control-save' ).disabled = false;
 								} );
 
@@ -139,7 +156,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 	// Ensure TinyMCE loads on page load
 	document.querySelectorAll( '#widgets-right .id_base, #wp_inactive_widgets .id_base' ).forEach( function( base ) {
 		if ( base.value === 'text' ) {
-			initTextWidget( base.closest ( '.widget' ) );
+			initTextWidget( base.closest( '.widget' ) );
 		}
 	} );
 
@@ -161,7 +178,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		form.innerHTML = '<input type="hidden" id="menu-order" name="attachments[' + id + '][menu_order]" value="0">' +
 			'<p class="media-types media-types-required-info"><span class="required-field-message">Required fields are marked <span class="required">*</span></span></p>' +
 			'<div class="setting" data-setting="media_category">' +
-				'<label for="attachments-' + id + '-media_category" style="width:30%;">' +
+				'<label for="attachments-' + id + '-media_category">' +
 					'<span class="alignleft">Media Categories</span>' +
 				'</label>' +
 				'<input type="text" class="text" id="attachments-' + id + '-media_category" name="attachments[' + id + '][media_category]" data-id="' + id + '" value="">' +
@@ -719,6 +736,8 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			image = '<div class="icon"><div class="centered"><img src="' + TEXT_WIDGET.includes_url + 'images/media/audio.png' + '" draggable="false" alt=""></div><div class="filename"><div>' + attachment.title + '</div></div></div>';
 		} else if ( attachment.type === 'video' ) {
 			image = '<div class="icon"><div class="centered"><img src="' + TEXT_WIDGET.includes_url + 'images/media/video.png' + '" draggable="false" alt=""></div><div class="filename"><div>' + attachment.title + '</div></div></div>';
+		} else if ( attachment.type === 'text' ) {
+			image = '<div class="icon"><div class="centered"><img src="' + TEXT_WIDGET.includes_url + 'images/media/text.png' + '" draggable="false" alt=""></div><div class="filename"><div>' + attachment.title + '</div></div></div>';
 		}
 
 		gridItem.className = 'media-item' + selected;
@@ -859,8 +878,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 						addButton.classList.add( 'video' );
 					}
 				}
-
-				checkWindowWidth();
 
 				if ( result.data.length === 0 ) {
 
@@ -1817,7 +1834,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			image.alt = alt;
 			image.width = width;
 			image.height = height;
-			checkWindowWidth();
 
 			imageSize       = dialog.querySelector( '#image-details-size' );
 			linkTo          = dialog.querySelector( '#image-details-link-to' );
@@ -2180,26 +2196,6 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		} );
 	}
 
-	/* Enable choosing of panel on narrow screen */
-	function checkWindowWidth() {
-		var itemAdd, embed, details;
-		if ( dialog.querySelector( '#widget-modal-media-content' ) && window.innerWidth < 901 ) {
-			details = dialog.querySelector( 'details' );
-			details.removeAttribute( 'hidden' );
-			details.addEventListener( 'toggle', function( e ) {
-				if ( e.target.open ) {
-					itemAdd = dialog.querySelector( '#menu-item-add' );
-					itemAdd.removeAttribute( 'hidden' );
-					itemAdd.setAttribute( 'aria-selected', true );
-					embed = dialog.querySelector( '#menu-item-embed' );
-					embed.removeAttribute( 'hidden' );
-					details.append( itemAdd );
-					details.append( embed );
-				}
-			} );
-		}
-	}
-
 	/**
 	 * Close modal by clicking button.
 	 *
@@ -2223,6 +2219,10 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			playlistButton = dialog.querySelector( '#menu-item-playlist' ),
 			videoListButton = dialog.querySelector( '#menu-item-video-playlist' ),
 			urlButton = dialog.querySelector( '#menu-item-embed' );
+
+		if ( ! mediaButton ) {
+			return;
+		}
 
 		if ( dialog.querySelector( '.widget-modal-header-buttons' ) ) {
 			dialog.querySelector( '.widget-modal-header-buttons' ).remove();
@@ -2296,22 +2296,13 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			itemLibrary, div, urlSettings, itemCancel, galleryInsert, galleryUpdate,
 			librarySelect, headerButtons, galleryGrid, libraryGrid, libraryItems,
 			content, sidebarSettings, sidebarInfo, gridSubPanel, dom, shortcodes,
-			editor, selectedNode, editorContainer, tinyWidget, oldModal,
+			editor, selectedNode, editorContainer, tinyWidget,
 			params = '',
 			selectedItems = [],
 			widget = e.target.closest( '.widget' );
 
 		// Add a media file
 		if ( widget ) {
-			// If in Customizer, remove old-style dialog
-			// Preventing it from opening would be a breaking change, so just remove it asap for now
-			if ( document.body.className.includes( 'wp-customizer' ) ) {
-				oldModal = document.querySelector( '.media-modal.wp-core-ui' );
-				if ( oldModal ) {
-					oldModal.parentNode.remove();
-				}
-			}
-
 			base = widget.querySelector( '.id_base' );
 			if ( base && base.value === 'text' && e.target.tagName === 'BUTTON' ) {
 				if ( e.target.className.includes( 'add_media' ) ) {
@@ -2400,15 +2391,15 @@ document.addEventListener( 'DOMContentLoaded', function() {
 
 				if ( activeButton === mediaButton ) {
 					fileType = 'all';
-				} else if ( activeButton === galleryButton || dialog.querySelector( '#gallery-button-new' ).className.includes( 'image' ) ) {
+				} else if ( activeButton === galleryButton || dialog.querySelector( '#gallery-button-new' )?.className.includes( 'image' ) ) {
 					fileType = 'image';
 					galleryInsert.textContent = TEXT_WIDGET.insert_gallery;
 					galleryUpdate.textContent = TEXT_WIDGET.update_gallery;
-				} else if ( activeButton === playlistButton || dialog.querySelector( '#gallery-button-new' ).className.includes( 'audio' ) ) {
+				} else if ( activeButton === playlistButton || dialog.querySelector( '#gallery-button-new' )?.className.includes( 'audio' ) ) {
 					fileType = 'audio';
 					galleryInsert.textContent = TEXT_WIDGET.insert_playlist;
 					galleryUpdate.textContent = TEXT_WIDGET.update_playlist;
-				} else if ( activeButton === videoListButton || dialog.querySelector( '#gallery-button-new' ).className.includes( 'video' ) ) {
+				} else if ( activeButton === videoListButton || dialog.querySelector( '#gallery-button-new' )?.className.includes( 'video' ) ) {
 					fileType = 'video';
 					galleryInsert.textContent = TEXT_WIDGET.insert_video_playlist;
 					galleryUpdate.textContent = TEXT_WIDGET.update_video_playlist;
@@ -2708,14 +2699,14 @@ document.addEventListener( 'DOMContentLoaded', function() {
 					editList( widgetEl, selectedIds, fileType, params );
 
 				// Reverse the order of items in the gallery or playlist
-				} else if ( e.target.className.includes( 'gallery-button-reverse' ) ) {
+				} else if ( e.target.classList && e.target.classList.contains( 'gallery-button-reverse' ) ) {
 					dialog.querySelectorAll( '#gallery-grid li:not( [hidden] )' ).forEach( function( item ) {
 						item.parentNode.prepend( item );
 					} );
 					selectedIds.reverse();
 
 				// Delete an item from the media library
-				} else if ( e.target.className.includes( 'delete-attachment' ) ) {
+				} else if ( e.target.classList && e.target.classList.contains( 'delete-attachment' ) ) {
 					if ( dialog ) {
 						if ( window.confirm( TEXT_WIDGET.confirm_delete ) ) {
 							deleteItem( e.target.dataset.id );
@@ -2746,7 +2737,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 					}
 
 				// Copy URL
-				} else if ( e.target.className.includes( 'copy-attachment-url' ) ) {
+				} else if ( e.target.classList && e.target.classList.contains( 'copy-attachment-url' ) ) {
 					copyToClipboard( e.target );
 				}
 			}
@@ -2922,8 +2913,13 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			labelTapToUndo: TEXT_WIDGET.tap_close,
 			fileRenameFunction: ( file ) =>
 				new Promise( function( resolve ) {
-					resolve( window.prompt( TEXT_WIDGET.new_filename, file.name ) );
-				} ),
+					if ( parseInt( _cpFilepondLabels.renameFiles ) === 1 ) {
+						resolve( window.prompt( TEXT_WIDGET.new_filename, file.name ) );
+					} else {
+						resolve( file.name );
+					}
+				}
+			),
 			acceptedFileTypes: document.querySelector( '.uploader-inline' ).dataset.allowedMimes.split( ',' ),
 			labelFileTypeNotAllowed: TEXT_WIDGET.invalid_type,
 			fileValidateTypeLabelExpectedTypes: TEXT_WIDGET.check_types

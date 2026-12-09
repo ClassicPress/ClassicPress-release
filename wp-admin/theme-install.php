@@ -44,50 +44,11 @@ foreach ( $installed_themes as $theme_slug => $theme_data ) {
 	}
 }
 
-wp_localize_script(
-	'theme',
-	'_wpThemeSettings',
-	array(
-		'themes'          => false,
-		'settings'        => array(
-			'isInstall'  => true,
-			'canInstall' => current_user_can( 'install_themes' ),
-			'installURI' => current_user_can( 'install_themes' ) ? self_admin_url( 'theme-install.php' ) : null,
-			'adminUrl'   => parse_url( self_admin_url(), PHP_URL_PATH ),
-		),
-		'l10n'            => array(
-			'addNew'              => __( 'Add New Theme' ),
-			'search'              => __( 'Search Themes' ),
-			'searchPlaceholder'   => __( 'Search themes...' ), // Placeholder (no ellipsis).
-			'upload'              => __( 'Upload Theme' ),
-			'back'                => __( 'Back' ),
-			'error'               => sprintf(
-				/* translators: %s: Support forums URL. */
-				__( 'An unexpected error occurred. Something may be wrong with WordPress.org, ClassicPress.net, or this server&#8217;s configuration. If you continue to have problems, please try the <a href="%s">support forums</a>.' ),
-				__( 'https://wordpress.org/support/forums/' )
-			),
-			'tryAgain'            => __( 'Try Again' ),
-			/* translators: %d: Number of themes. */
-			'themesFound'         => __( 'Number of Themes found: %d' ),
-			'noThemesFound'       => __( 'No themes found. Try a different search.' ),
-			'collapseSidebar'     => __( 'Collapse Sidebar' ),
-			'expandSidebar'       => __( 'Expand Sidebar' ),
-			/* translators: Hidden accessibility text. */
-			'selectFeatureFilter' => __( 'Select one or more Theme features to filter by' ),
-			'version'             => __( 'Version' ),
-			'installing'          => __( 'Installing...' ),
-			'installing_wait'     => __( 'Installing... please wait.' ),
-			'installed'           => __( 'Installed' ),
-			'activate'            => __( 'Activate' ),
-			'ratings'             => __( 'ratings' ),
-		),
-		'installedThemes' => array_keys( $installed_themes ),
-		'activeTheme'     => get_stylesheet(),
-	)
-);
-
 wp_enqueue_script( 'theme' );
 wp_enqueue_script( 'updates' );
+wp_enqueue_script( 'cp-filepond-file-validate-type' );
+wp_enqueue_script( 'cp-filepond' );
+wp_enqueue_style( 'cp-filepond' );
 
 if ( $tab ) {
 	/**
@@ -148,8 +109,8 @@ get_current_screen()->add_help_tab(
 
 get_current_screen()->set_help_sidebar(
 	'<p><strong>' . __( 'For more information:' ) . '</strong></p>' .
-	'<p>' . __( '<a href="https://wordpress.org/documentation/article/appearance-themes-screen/#install-themes">Documentation on Adding New Themes</a>' ) . '</p>' .
-	'<p>' . __( '<a href="https://wordpress.org/support/forums/">Support forums</a>' ) . '</p>'
+	'<p>' . __( '<a href="https://docs.classicpress.net/user-guides/using-classicpress/using-themes/">Documentation on Using Themes</a>' ) . '</p>' .
+	'<p>' . __( '<a href="https://forums.classicpress.net/c/support/">Support forums</a>' ) . '</p>'
 );
 
 require_once ABSPATH . 'wp-admin/admin-header.php';
@@ -379,5 +340,29 @@ if ( $tab ) {
 <?php
 wp_print_request_filesystem_credentials_modal();
 wp_print_admin_notice_templates();
+
+?>
+<script>
+document.addEventListener( 'DOMContentLoaded', function () {
+	var filepond = document.querySelector( 'input[type="file"][name="themezip"]' );
+	var button   = document.getElementById( 'install-theme-submit' );
+	var options = {
+		name:                    'themezip',
+		storeAsFile:             true,
+		allowMultiple:           false,
+		allowFileTypeValidation: true,
+		acceptedFileTypes:       [ 'application/zip', 'application/x-zip-compressed', 'application/x-zip' ],
+		dropOnPage:              true,
+		dropOnElement:           false,
+		labelIdle:               _cpFilepondLabels.labelZipIdle,
+		credits:                 false,
+		onaddfile:               function( error ) { if ( button && ! error ) { button.disabled = false; } },
+		onremovefile:            function() { if ( button ) { button.disabled = true; } }
+	};
+	FilePond.registerPlugin( FilePondPluginFileValidateType );
+	FilePond.create( filepond, options );
+} );
+</script>
+<?php
 
 require_once ABSPATH . 'wp-admin/admin-footer.php';

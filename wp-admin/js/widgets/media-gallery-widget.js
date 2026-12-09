@@ -1,5 +1,7 @@
 /* eslint consistent-this: [ "error", "control" ] */
-/* global ajaxurl, GALLERY_WIDGET, Sortable, console, FilePondPluginFileValidateSize, FilePondPluginFileValidateType, FilePondPluginFileRename, FilePondPluginImagePreview */
+/* global ajaxurl, GALLERY_WIDGET, Sortable, console, FilePondPluginFileValidateSize,
+FilePondPluginFileValidateType, FilePondPluginFileRename,
+FilePondPluginImagePreview, _cpFilepondLabels */
 
 /**
  * @since CP 2.5.0
@@ -22,7 +24,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		form.innerHTML = '<input type="hidden" id="menu-order" name="attachments[' + id + '][menu_order]" value="0">' +
 			'<p class="media-types media-types-required-info"><span class="required-field-message">Required fields are marked <span class="required">*</span></span></p>' +
 			'<div class="setting" data-setting="media_category">' +
-				'<label for="attachments-' + id + '-media_category" style="width:30%;">' +
+				'<label for="attachments-' + id + '-media_category">' +
 					'<span class="alignleft">Media Categories</span>' +
 				'</label>' +
 				'<input type="text" class="text" id="attachments-' + id + '-media_category" name="attachments[' + id + '][media_category]" value="">' +
@@ -444,7 +446,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			}
 		} else if ( widget.querySelector( '[data-property="ids"]' ) ) {
 			idsArray = widget.querySelector( '[data-property="ids"]' ).value.split( ',' );
-			if ( idsArray.indexOf( attachment.id ).value ) {
+			if ( idsArray.includes( String( attachment.id ) ) ) {
 				selected = ' selected';
 			}
 		}
@@ -640,7 +642,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 				'query[post_mime_type]': 'image',
 				'query[s]': search.value ? search.value : '',
 				'query[paged]': paged ? paged : 1,
-				'query[media_category_name]': mediaCatSelect.value ? mediaCatSelect.value : ''
+				'query[media_category_name]': mediaCatSelect?.value ? mediaCatSelect.value : ''
 			} );
 
 		// Make AJAX request
@@ -782,7 +784,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			galleryTemplate = document.getElementById( 'tmpl-edit-gallery-modal' ),
 			galleryClone    = galleryTemplate.content.cloneNode( true ),
 			galleryItems    = [],
-			galleryIds      = mode === 'update' ? selectedIds : widget.querySelector( '[data-property="ids"]').value.split( ',' );
+			galleryIds      = ( mode === 'update' ? selectedIds : widget.querySelector( '[data-property="ids"]' ).value.split( ',' ) ).filter( Boolean );
 
 		// Append cloned template and show relevant elements
 		header.append( dialogButtons );
@@ -827,12 +829,26 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		galleryAdd.textContent = GALLERY_WIDGET.cancel_gallery;
 		galleryAdd.removeAttribute( 'hidden' );
 
+		// Nothing to fetch: show an empty gallery rather than querying the whole library
+		if ( galleryIds.length === 0 ) {
+			dialog.querySelector( '#widget-modal-media-content' ).dataset.widgetId = widget.id;
+			selectedIds = [];
+			enableGallerySorting( [], widget, 'edit' );
+			dialog.querySelector( '#gallery-button-insert' ).disabled = true;
+			dialog.showModal();
+			return;
+		}
+
 		formData = new FormData();
 		formData.append( 'action', 'query-attachments' );
-		formData.append( 'query[post__in]', galleryIds );
 		formData.append( 'query[orderby]', 'post__in' );
 		formData.append( 'query[post_mime_type]', 'image' );
+		formData.append( 'query[posts_per_page]', -1 );
 		formData.append( 'query[paged]', 1 );
+
+		galleryIds.forEach( function( id ) {
+			formData.append( 'query[post__in][]', id );
+		} );
 
 		// Make AJAX request
 		fetch( ajaxurl, {
@@ -963,9 +979,13 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			formData = new FormData();
 
 		formData.append( 'action', 'query-attachments' );
-		formData.append( 'query[post__not_in]', selectedIds );
 		formData.append( 'query[post_mime_type]', 'image' );
+		formData.append( 'query[posts_per_page]', GALLERY_WIDGET.per_page );
 		formData.append( 'query[paged]', 1 );
+
+		selectedIds.forEach( function( id ) {
+			formData.append( 'query[post__not_in][]', id );
+		} );
 
 		// Make AJAX request
 		fetch( ajaxurl, {
@@ -1115,37 +1135,39 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		var imageButton = dialog.querySelector( '#menu-item-add' ),
 			galleryButton = dialog.querySelector( '#menu-item-gallery' );
 
-		if ( dialog.querySelector( '.widget-modal-header-buttons' ) ) {
-			dialog.querySelector( '.widget-modal-header-buttons' ).remove();
+		if ( imageButton && galleryButton ) {
+			if ( dialog.querySelector( '.widget-modal-header-buttons' ) ) {
+				dialog.querySelector( '.widget-modal-header-buttons' ).remove();
+			}
+			if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
+				dialog.querySelector( '#widget-modal-media-content' ).remove();
+			}
+			if ( dialog.querySelector( '#image-modal-content' ) ) {
+				dialog.querySelector( '#image-modal-content' ).remove();
+			}
+			if ( dialog.querySelector( '.widget-modal-footer' ) ) {
+				dialog.querySelector( '.widget-modal-footer' ).remove();
+			}
+			if ( dialog.querySelector( '#menu-item-gallery-edit' ) ) {
+				dialog.querySelector( '#menu-item-gallery-edit' ).remove();
+			}
+			if ( dialog.querySelector( '#menu-item-gallery-library' ) ) {
+				dialog.querySelector( '#menu-item-gallery-library' ).remove();
+			}
+			if ( dialog.querySelector( '.media-gallery-grid-section' ) ) {
+				dialog.querySelector( '.media-gallery-grid-section' ).remove();
+			}
+			if ( dialog.querySelector( '.widget-modal-gallery-settings' ) ) {
+				dialog.querySelector( '.widget-modal-gallery-settings' ).remove();
+			}
+			dialog.removeAttribute( 'style' );
+			imageButton.removeAttribute( 'hidden' );
+			imageButton.setAttribute( 'aria-selected', true );
+			galleryButton.setAttribute( 'hidden', true );
+			galleryButton.setAttribute( 'aria-selected', false );
+			dialog.querySelector( '.widget-modal-headings' ).removeAttribute( 'style' );
+			dialog.querySelector( '.widget-modal-title h2' ).textContent = GALLERY_WIDGET.media_library;
 		}
-		if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
-			dialog.querySelector( '#widget-modal-media-content' ).remove();
-		}
-		if ( dialog.querySelector( '#image-modal-content' ) ) {
-			dialog.querySelector( '#image-modal-content' ).remove();
-		}
-		if ( dialog.querySelector( '.widget-modal-footer' ) ) {
-			dialog.querySelector( '.widget-modal-footer' ).remove();
-		}
-		if ( dialog.querySelector( '#menu-item-gallery-edit' ) ) {
-			dialog.querySelector( '#menu-item-gallery-edit' ).remove();
-		}
-		if ( dialog.querySelector( '#menu-item-gallery-library' ) ) {
-			dialog.querySelector( '#menu-item-gallery-library' ).remove();
-		}
-		if ( dialog.querySelector( '.media-gallery-grid-section' ) ) {
-			dialog.querySelector( '.media-gallery-grid-section' ).remove();
-		}
-		if ( dialog.querySelector( '.widget-modal-gallery-settings' ) ) {
-			dialog.querySelector( '.widget-modal-gallery-settings' ).remove();
-		}
-		dialog.removeAttribute( 'style' );
-		imageButton.removeAttribute( 'hidden' );
-		imageButton.setAttribute( 'aria-selected', true );
-		galleryButton.setAttribute( 'hidden', true );
-		galleryButton.setAttribute( 'aria-selected', false );
-		dialog.querySelector( '.widget-modal-headings' ).removeAttribute( 'style' );
-		dialog.querySelector( '.widget-modal-title h2' ).textContent = GALLERY_WIDGET.media_library;
 	}
 
 	/**
@@ -1181,7 +1203,7 @@ document.addEventListener( 'DOMContentLoaded', function() {
 		} else if ( dialog.querySelector( '#widget-modal-media-content' ) ) {
 			widgetId        = dialog.querySelector( '#widget-modal-media-content' ).dataset.widgetId;
 			widgetEl        = document.getElementById( widgetId );
-			base            = widgetEl.querySelector( '.id_base' );
+			base            = widgetEl?.querySelector( '.id_base' );
 
 			// Only run on a media gallery widget
 			if ( base && base.value === 'media_gallery' ) {
@@ -1404,6 +1426,8 @@ document.addEventListener( 'DOMContentLoaded', function() {
 						}
 					} );
 
+					// Deduplicate selected items before updating
+					selectedIds = Array.from( new Set( selectedIds ) );
 					cleanup();
 					editGallery( widgetEl, 'update' );
 
@@ -1586,8 +1610,13 @@ document.addEventListener( 'DOMContentLoaded', function() {
 			labelTapToUndo: GALLERY_WIDGET.tap_close,
 			fileRenameFunction: ( file ) =>
 				new Promise( function( resolve ) {
-					resolve( window.prompt( GALLERY_WIDGET.new_filename, file.name ) );
-				} ),
+					if ( parseInt( _cpFilepondLabels.renameFiles ) === 1 ) {
+						resolve( window.prompt( GALLERY_WIDGET.new_filename, file.name ) );
+					} else {
+						resolve( file.name );
+					}
+				}
+			),
 			acceptedFileTypes: document.querySelector( '.uploader-inline' ).dataset.allowedMimes.split( ',' ),
 			labelFileTypeNotAllowed: GALLERY_WIDGET.invalid_type,
 			fileValidateTypeLabelExpectedTypes: GALLERY_WIDGET.check_types
